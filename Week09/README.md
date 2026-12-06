@@ -29,4 +29,33 @@ Same star as Week 5 (one host in the middle, every guest talks to the host only)
 
 ## Step 5 — Your partner joins
 
+Partner clones branch `p2p`, gets `Assets/StreamingAssets/EOS/` as a zip in a private message, I click **Host P2P** and send my id, the partner pastes it and clicks **Join P2P**. When the host stops, the guest's HUD flashes `HOST LEFT`.
+
+| What you do | Host PC | Partner PC |
+|---|---|---|
+| Host P2P, partner joins | _TODO_ | _TODO_ |
+| Play | _TODO_ | _TODO_ |
+| Stop Host | _TODO_ | _TODO_ |
+
+![My window](step5-host.png) ![Partner's window](step5-partner.png)
+
+1. **What did the guest type instead of an IP?** The host's 32-character EOS Product User ID.
+2. **The host stopped and the guest's game ended. Which shape does that prove: star or mesh? Why?** A star: the guest was connected only to the host, so when the middle disappeared the guest had no one left to talk to.
+3. **A third player joins as a spectator. How many connections does your star have now? How many would a mesh have?** The star has 2 (each guest to the host); a mesh of 3 players would have 3 (every pair: 3·2/2).
+
 ## Step 6 — Direct or relayed?
+
+`ConnectionHud.WatchConnections()` (called in `OnServerState` when the id is filled) subscribes to EOS `AddNotifyPeerConnectionEstablished`; `OnPeer` logs `[P2P] <id>: DirectConnection` or `RelayedConnection`. The **Force relay** toggle calls `SetRelayControl(ForceRelays)` at the start of `HostP2P` and `JoinP2P` (off → `AllowRelays`).
+
+| Setting | Host Console says | Guest RTT |
+|---|---|---|
+| `AllowRelays` (default) | _TODO_ | _TODO_ ms |
+| `ForceRelays` | _TODO_ | _TODO_ ms |
+
+1. **Which road was faster, and why?** The direct line, because the packets go straight from PC to PC instead of making a detour through Epic's relay server.
+2. **With a direct line your partner learns one thing about you that a relay hides. What?** My public IP address (and with it, roughly where I am).
+3. **Your game is for strangers. Which setting?** `ForceRelays`, so no stranger ever learns my IP address.
+
+---
+
+AI help: Claude Code (an AI tool) wrote the `ConnectionHud` P2P code (Host P2P / Join P2P / Copy / Force relay / WatchConnections / HOST LEFT), installed the packages, set up FishyEOS in the scene and drafted these answers. It never saw the Client Secret.
