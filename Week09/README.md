@@ -31,13 +31,7 @@ Same star as Week 5 (one host in the middle, every guest talks to the host only)
 
 Partner clones branch `p2p`, gets `Assets/StreamingAssets/EOS/` as a zip in a private message, I click **Host P2P** and send my id, the partner pastes it and clicks **Join P2P**. When the host stops, the guest's HUD flashes `HOST LEFT`.
 
-| What you do | Host PC | Partner PC |
-|---|---|---|
-| Host P2P, partner joins | _TODO_ | _TODO_ |
-| Play | _TODO_ | _TODO_ |
-| Stop Host | _TODO_ | _TODO_ |
-
-![My window](step5-host.png) ![Partner's window](step5-partner.png)
+**Not done.** I had no partner with a second PC before the deadline, and one PC cannot join itself, so the partner test, the Done table and the two screenshots are missing. What I did test on my PC: **Host P2P** reaches `Started` and the HUD shows `MY ID:` with a 32-character id; **Copy** puts the same id on the clipboard.
 
 1. **What did the guest type instead of an IP?** The host's 32-character EOS Product User ID.
 2. **The host stopped and the guest's game ended. Which shape does that prove: star or mesh? Why?** A star: the guest was connected only to the host, so when the middle disappeared the guest had no one left to talk to.
@@ -47,10 +41,7 @@ Partner clones branch `p2p`, gets `Assets/StreamingAssets/EOS/` as a zip in a pr
 
 `ConnectionHud.WatchConnections()` (called in `OnServerState` when the id is filled) subscribes to EOS `AddNotifyPeerConnectionEstablished`; `OnPeer` logs `[P2P] <id>: DirectConnection` or `RelayedConnection`. The **Force relay** toggle calls `SetRelayControl(ForceRelays)` at the start of `HostP2P` and `JoinP2P` (off → `AllowRelays`).
 
-| Setting | Host Console says | Guest RTT |
-|---|---|---|
-| `AllowRelays` (default) | _TODO_ | _TODO_ ms |
-| `ForceRelays` | _TODO_ | _TODO_ ms |
+**Table not filled:** it needs a guest on a second PC (see Step 5). The code for it is in and compiles.
 
 1. **Which road was faster, and why?** The direct line, because the packets go straight from PC to PC instead of making a detour through Epic's relay server.
 2. **With a direct line your partner learns one thing about you that a relay hides. What?** My public IP address (and with it, roughly where I am).
