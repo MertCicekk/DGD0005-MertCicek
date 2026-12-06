@@ -6,9 +6,13 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Epic.OnlineServices.P2P;
 using FishNet;
 using FishNet.Managing;
 using FishNet.Managing.Statistic;
+using FishNet.Plugins.FishyEOS.Util;
+using FishNet.Transporting;
+using FishNet.Transporting.FishyEOSPlugin;
 using FishNet.Transporting.Tugboat;
 using UnityEngine;
 
@@ -44,6 +48,12 @@ public class ConnectionHud : MonoBehaviour
     private string _relayCode = "";                // the host's code, shown big on the HUD
     private bool _relayBusy;                       // a Relay call is running: hide the buttons (no two rooms)
 
+    // Homework 5, Step 4: FishyEOS. The host's address is its Product User ID (32 characters).
+    private string _myId = "";                     // this PC's id, shown when the server is Started
+    private string _hostId = "";                   // what the guest pastes
+    private bool _forceRelay;                      // Step 6: always through Epic's relay
+    private ulong _peerNotify;                     // Step 6: the EOS notification handle
+
     // bytes per second, measured from the StatisticsManager (Step 10)
     private NetworkTrafficStatistics _stats;
     private ulong _serverIn, _serverOut, _clientIn, _clientOut;
@@ -65,11 +75,85 @@ public class ConnectionHud : MonoBehaviour
         if (sm != null && sm.TryGetNetworkTrafficStatistics(out _stats))
             _stats.OnNetworkTraffic += OnTraffic;
         _windowStart = Time.unscaledTime;
+
+        _nm.ServerManager.OnServerConnectionState += OnServerState;   // Homework 5
+        _nm.ClientManager.OnClientConnectionState += OnClientState;
+    }
+
+    /// Homework 5, Step 5. A guest whose host went away: the star has no middle any more.
+    private bool _wasGuest;
+    private void OnClientState(ClientConnectionStateArgs args)
+    {
+        if (args.ConnectionState == LocalConnectionState.Started) _wasGuest = !_nm.IsServerStarted;
+        if (args.ConnectionState == LocalConnectionState.Stopped && _wasGuest)
+        {
+            _wasGuest = false;
+            Flash("HOST LEFT");
+        }
     }
 
     private void OnDestroy()
     {
         if (_stats != null) _stats.OnNetworkTraffic -= OnTraffic;
+        if (_nm != null)
+        {
+            _nm.ServerManager.OnServerConnectionState -= OnServerState;
+            _nm.ClientManager.OnClientConnectionState -= OnClientState;
+        }
+    }
+
+    // ---------- Homework 5, Steps 4 and 6: FishyEOS ----------
+    private FishyEOS Eos => _nm.TransportManager.GetTransport<FishyEOS>();
+
+    private void HostP2P()
+    {
+        if (Eos == null) { Debug.LogError("[P2P] Transport is not FishyEOS."); return; }
+        SetRelay();
+        _nm.ServerManager.StartConnection();       // logs in to EOS, then Started
+        _nm.ClientManager.StartConnection();       // the host's own client
+    }
+
+    private void JoinP2P()
+    {
+        if (Eos == null) { Debug.LogError("[P2P] Transport is not FishyEOS."); return; }
+        string id = _hostId.Trim();
+        if (id.Length != 32) { Flash("THE ID HAS 32 CHARACTERS"); return; }
+        SetRelay();
+        Eos.RemoteProductUserId = id;              // the host's address
+        _nm.ClientManager.StartConnection();
+    }
+
+    /// Step 6. Must run before the connection starts, on both PCs.
+    private void SetRelay()
+    {
+        var options = new SetRelayControlOptions { RelayControl = _forceRelay ? RelayControl.ForceRelays : RelayControl.AllowRelays };
+        EOS.GetCachedP2PInterface()?.SetRelayControl(ref options);
+    }
+
+    /// The id exists only after the EOS login, so it is read when the server is Started.
+    private void OnServerState(ServerConnectionStateArgs args)
+    {
+        if (args.ConnectionState != LocalConnectionState.Started) return;
+        FishyEOS eos = Eos;
+        if (eos == null) return;                   // Tugboat or Unity Relay: no id
+        _myId = eos.LocalProductUserId;
+        Debug.Log($"[P2P] My id: {_myId}");
+        WatchConnections();
+    }
+
+    /// Step 6. Tells us, for every guest, whether EOS found a direct line or used the relay.
+    private void WatchConnections()
+    {
+        P2PInterface p2p = EOS.GetCachedP2PInterface();
+        if (p2p == null) return;
+        if (_peerNotify != 0) p2p.RemoveNotifyPeerConnectionEstablished(_peerNotify);
+        var options = new AddNotifyPeerConnectionEstablishedOptions { LocalUserId = EOS.LocalProductUserId, SocketId = null };
+        _peerNotify = p2p.AddNotifyPeerConnectionEstablished(ref options, null, OnPeer);
+    }
+
+    private static void OnPeer(ref OnPeerConnectionEstablishedInfo info)
+    {
+        Debug.Log($"[P2P] {info.RemoteUserId}: {info.ConnectionType}");
     }
 
     // ---------- Homework 3, Step 6: Host / Join via Relay ----------
@@ -188,6 +272,27 @@ public class ConnectionHud : MonoBehaviour
                 _nm.ClientManager.StopConnection();         // the client first,
                 _nm.ServerManager.StopConnection(true);     // then the server
                 _relayCode = "";                            // Homework 3: a code dies with its host
+                _myId = "";                                 // Homework 5: so does the id
+            }
+        }
+
+        // --- Homework 5, Step 4: the host's id ---
+        if (!server && !client)
+        {
+            if (GUILayout.Button("Host P2P", GUILayout.Height(24))) HostP2P();
+            GUILayout.BeginHorizontal();
+            _hostId = GUILayout.TextField(_hostId, 32, GUILayout.Width(150));
+            if (GUILayout.Button("Join P2P", GUILayout.Height(24))) JoinP2P();
+            GUILayout.EndHorizontal();
+            _forceRelay = GUILayout.Toggle(_forceRelay, "Force relay");
+        }
+        if (server && !string.IsNullOrEmpty(_myId))
+        {
+            GUILayout.Label($"MY ID: {_myId}");
+            if (GUILayout.Button("Copy", GUILayout.Height(24)))
+            {
+                GUIUtility.systemCopyBuffer = _myId;
+                Flash("COPIED");
             }
         }
 
